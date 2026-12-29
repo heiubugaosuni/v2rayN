@@ -35,32 +35,53 @@ jobs:
           dotnet publish .\v2rayN\AmazTool\AmazTool.csproj -c Release -r win-x64 -p:SelfContained=true -p:PublishTrimmed=true -p:EnableWindowsTargeting=true -o .\publish\app
           if ($LASTEXITCODE -ne 0) { throw "AmazTool publish failed" }
 
-      - name: Download official Windows core bundle
+      - name: Prepare overwrite-only package
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/2dust/v2rayN-core-bin/raw/refs/heads/master/v2rayN-windows-64.zip" -OutFile ".\core.zip"
-          Expand-Archive -LiteralPath ".\core.zip" -DestinationPath ".\package" -Force
+          # This is an overlay/update ZIP, not a full portable v2rayN package.
+          # Copy the published application files directly into the package root.
+          # Do NOT download or include the official core bundle, its bin folder,
+          # user configuration, subscriptions, routing data, or other existing data.
+          New-Item -ItemType Directory -Force -Path ".\package" | Out-Null
           Copy-Item ".\publish\app\*" ".\package" -Recurse -Force
 
-      - name: Add build information
+          # Guard against accidentally putting the Xray/sing-box core directory
+          # into this overlay package. The user's existing bin folder must remain untouched.
+          $binFolders = Get-ChildItem ".\package" -Directory -Recurse | Where-Object { $_.Name -eq "bin" }
+          if ($binFolders) { throw "Overlay package must not contain a bin directory" }
+
+      - name: Add build and packaging information
         shell: pwsh
         run: |
           @"
           v2rayN 7.25.6 + Quick Route
           Source: 2dust/v2rayN tag 7.25.6
           Custom branch: heiubugaosuni/v2rayN feature/quick-route-7.25.6
+
+          PACKAGE TYPE: application overwrite/update package (not a full portable package).
+          ZIP layout: published application files are placed directly at the ZIP root.
+          The ZIP intentionally does NOT contain a bin folder or bundled proxy cores.
+          It also does not replace user configuration, subscriptions, routing data, or Geo data.
+
+          Install: close v2rayN, then extract this ZIP directly into the existing v2rayN
+          installation directory and allow same-name application files to be overwritten.
+          Keep the existing bin and user-data folders unchanged.
           "@ | Set-Content ".\package\QUICK-ROUTE-BUILD.txt" -Encoding UTF8
 
-      - name: Create ZIP
+      - name: Create overwrite ZIP
         shell: pwsh
         run: |
-          Compress-Archive -Path ".\package\*" -DestinationPath ".\v2rayN-7.25.6-quick-route-win-x64.zip" -CompressionLevel Optimal
-          if (!(Test-Path ".\v2rayN-7.25.6-quick-route-win-x64.zip")) { throw "ZIP packaging failed" }
+          # IMPORTANT PACKAGING RULE:
+          # Archive package\* (not the package directory itself), so v2rayN.exe,
+          # AmazTool.exe and their required DLLs appear immediately at ZIP root.
+          # Never archive the parent publish/package folder, and never add a bin folder.
+          Compress-Archive -Path ".\package\*" -DestinationPath ".\v2rayN-7.25.6-quick-route-overlay-win-x64.zip" -CompressionLevel Optimal
+          if (!(Test-Path ".\v2rayN-7.25.6-quick-route-overlay-win-x64.zip")) { throw "ZIP packaging failed" }
 
-      - name: Upload runnable ZIP
+      - name: Upload overwrite ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: v2rayN-7.25.6-quick-route-win-x64
-          path: .\v2rayN-7.25.6-quick-route-win-x64.zip
+          name: v2rayN-7.25.6-quick-route-overlay-win-x64
+          path: .\v2rayN-7.25.6-quick-route-overlay-win-x64.zip
           if-no-files-found: error
           retention-days: 14
