@@ -106,10 +106,16 @@ public partial class RoutingRuleSettingViewModel : MyReactiveObject, ICloseable
             var it = new RulesItemModel()
             {
                 Id = item.Id,
+                Type = item.Type,
                 RuleTypeName = item.RuleType?.ToString(),
                 OutboundTag = item.OutboundTag,
                 Port = item.Port,
                 Network = item.Network,
+                InboundTag = item.InboundTag,
+                Ip = item.Ip,
+                Domain = item.Domain,
+                Protocol = item.Protocol,
+                Process = item.Process,
                 Protocols = Utils.List2String(item.Protocol),
                 InboundTags = Utils.List2String(item.InboundTag),
                 Domains = Utils.List2String((item.Domain ?? []).Concat(item.Ip ?? []).ToList().Concat(item.Process ?? []).ToList()),
@@ -221,13 +227,41 @@ public partial class RoutingRuleSettingViewModel : MyReactiveObject, ICloseable
         }
     }
 
-    private async Task SaveRoutingAsync()
+    public async Task<bool> AddDomainToRuleAsync(string ruleId, string domain, string outboundTag)
+    {
+        var rule = _rules.FirstOrDefault(t => t.Id == ruleId
+            && t.Enabled
+            && string.Equals(t.OutboundTag, outboundTag, StringComparison.OrdinalIgnoreCase));
+        if (rule == null)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.PleaseSelectRules);
+            return false;
+        }
+
+        var domainRule = domain.StartsWith("domain:", StringComparison.OrdinalIgnoreCase)
+            ? domain
+            : $"domain:{domain}";
+        var existingRule = _rules.FirstOrDefault(t =>
+            t.Domain?.Any(d => string.Equals(d, domainRule, StringComparison.OrdinalIgnoreCase)) == true);
+        if (existingRule != null)
+        {
+            NoticeManager.Instance.Enqueue($"该域名已存在于规则：{existingRule.Remarks ?? existingRule.OutboundTag}");
+            return false;
+        }
+
+        rule.Domain ??= new List<string>();
+        rule.Domain.Add(domainRule);
+        RefreshRulesItems();
+        return await SaveRoutingAsync();
+    }
+
+    private async Task<bool> SaveRoutingAsync()
     {
         var remarks = SelectedRouting.Remarks;
         if (remarks.IsNullOrEmpty())
         {
             NoticeManager.Instance.Enqueue(ResUI.PleaseFillRemarks);
-            return;
+            return false;
         }
         var item = SelectedRouting;
         foreach (var it in _rules)
@@ -241,10 +275,12 @@ public partial class RoutingRuleSettingViewModel : MyReactiveObject, ICloseable
         {
             NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
             RequestClose?.Invoke(this, EventArgs.Empty);
+            return true;
         }
         else
         {
             NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return false;
         }
     }
 
