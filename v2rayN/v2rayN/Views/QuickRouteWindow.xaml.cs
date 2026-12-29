@@ -24,25 +24,37 @@ public partial class QuickRouteWindow
         var outboundTag = OutboundTag;
         var choices = _routingViewModel.RulesItems
             .Where(rule => rule.Enabled
-                && string.Equals(rule.OutboundTag, outboundTag, StringComparison.OrdinalIgnoreCase)
-                && string.IsNullOrWhiteSpace(rule.Port)
-                && string.IsNullOrWhiteSpace(rule.Network)
-                && (rule.InboundTag == null || rule.InboundTag.Count == 0)
-                && (rule.Ip == null || rule.Ip.Count == 0)
-                && (rule.Protocol == null || rule.Protocol.Count == 0)
-                && (rule.Process == null || rule.Process.Count == 0))
-            .Select(rule => new RuleChoice
+                && string.Equals(rule.OutboundTag, outboundTag, StringComparison.OrdinalIgnoreCase))
+            .Select(rule =>
             {
-                Id = rule.Id,
-                Text = string.IsNullOrWhiteSpace(rule.Remarks) ? $"{rule.OutboundTag} — {rule.Domains}" : rule.Remarks
+                var extraConditions = new List<string>();
+                if (!string.IsNullOrWhiteSpace(rule.Port)) extraConditions.Add("端口");
+                if (!string.IsNullOrWhiteSpace(rule.Network)) extraConditions.Add("网络");
+                if (rule.InboundTag?.Count > 0) extraConditions.Add("入站");
+                if (rule.Ip?.Count > 0) extraConditions.Add("IP");
+                if (rule.Protocol?.Count > 0) extraConditions.Add("协议");
+                if (rule.Process?.Count > 0) extraConditions.Add("进程");
+
+                var name = string.IsNullOrWhiteSpace(rule.Remarks)
+                    ? $"{rule.OutboundTag} — {rule.Domains}"
+                    : rule.Remarks;
+
+                if (extraConditions.Count > 0)
+                    name += $"（另含{string.Join("、", extraConditions)}条件）";
+
+                return new RuleChoice
+                {
+                    Id = rule.Id,
+                    Text = name
+                };
             }).ToList();
 
         cmbRule.ItemsSource = choices;
         cmbRule.SelectedIndex = choices.Count > 0 ? 0 : -1;
         btnAdd.IsEnabled = choices.Count > 0;
         txtHint.Text = choices.Count > 0
-            ? "只显示已启用、仅按域名匹配的子规则。添加时不会改变原有匹配条件。"
-            : $"没有找到可安全追加域名的{(outboundTag == "proxy" ? "代理" : "直连")}子规则。请先建立一条仅按域名匹配的规则。";
+            ? "显示所有已启用且出站类型匹配的子规则。若规则还包含端口、IP、协议等条件，新域名仍会受这些条件约束。"
+            : $"当前规则集中没有已启用且出站为{(outboundTag == "proxy" ? "代理" : "直连")}的子规则。";
     }
 
     private void btnAdd_Click(object sender, RoutedEventArgs e)
