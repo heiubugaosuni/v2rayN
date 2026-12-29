@@ -315,6 +315,12 @@
                             </MenuItem>
                         </Menu>
 
+                        <Button
+                            x:Name="btnQuickRoute"
+                            Margin="{StaticResource MarginLeftRight8}"
+                            Content="快捷路由"
+                            ToolTip="向当前启用的路由规则集添加域名"
+                            Style="{StaticResource DefButton}" />
                         <materialDesign:PopupBox
                             Padding="-2"
                             HorizontalAlignment="Right"
