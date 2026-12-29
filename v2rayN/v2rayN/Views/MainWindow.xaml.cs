@@ -28,6 +28,7 @@ public partial class MainWindow
         menuClose.Click += MenuClose_Click;
         menuCheckUpdate.Click += MenuCheckUpdate_Click;
         btnNewUpdate.Click += MenuCheckUpdate_Click;
+        btnQuickRoute.Click += BtnQuickRoute_Click;
         menuBackupAndRestore.Click += MenuBackupAndRestore_Click;
 
         pbTheme.Content ??= new ThemeSettingView();
@@ -235,6 +236,41 @@ public partial class MainWindow
             {
                 ViewModel?.Reload();
             }
+        }
+    }
+
+    private async void BtnQuickRoute_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var selectedRouting = ViewModel?.StatusBarViewModel.SelectedRouting;
+            if (selectedRouting == null || string.IsNullOrWhiteSpace(selectedRouting.Id))
+            {
+                MessageBox.Show(this, "当前没有启用的路由规则集。", "快捷路由", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var routingItem = await AppManager.Instance.GetRoutingItem(selectedRouting.Id);
+            if (routingItem == null)
+            {
+                MessageBox.Show(this, "无法读取当前路由规则集。", "快捷路由", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var routingViewModel = new RoutingRuleSettingViewModel(routingItem);
+            var dialog = new QuickRouteWindow(routingViewModel) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+
+            if (await routingViewModel.AddDomainToRuleAsync(dialog.SelectedRuleId, dialog.Domain, dialog.OutboundTag)
+                && ViewModel != null)
+            {
+                await ViewModel.Reload();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"Quick route failed: {ex}");
+            MessageBox.Show(this, ex.Message, "快捷路由失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
