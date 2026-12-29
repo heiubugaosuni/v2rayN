@@ -73,6 +73,10 @@ public partial class QuickRouteWindow
             domain = parsed.Host;
 
         domain = domain.Trim().TrimEnd('.');
+        if (domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+            domain = domain[4..];
+        domain = domain.ToLowerInvariant();
+
         return domain.Length > 0 && !domain.Any(char.IsWhiteSpace)
             && Uri.CheckHostName(domain) == UriHostNameType.Dns;
     }
