@@ -1,0 +1,51 @@
+<base:WindowBase
+    x:Class="v2rayN.Views.QuickRouteWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="clr-namespace:v2rayN.Base"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="快捷添加域名路由"
+    Width="520"
+    Height="390"
+    x:TypeArguments="vms:RoutingRuleSettingViewModel"
+    ResizeMode="NoResize"
+    ShowInTaskbar="False"
+    Style="{StaticResource WindowGlobal}"
+    WindowStartupLocation="CenterOwner">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="当前启用的路由规则集" Style="{StaticResource ToolbarTextBlock}" />
+            <TextBlock x:Name="txtRoutingName" Margin="0,4,0,0" FontWeight="SemiBold" />
+        </StackPanel>
+        <TextBlock Grid.Row="1" Margin="0,0,0,5" Text="域名（也可粘贴完整网址）" Style="{StaticResource ToolbarTextBlock}" />
+        <TextBox x:Name="txtDomain" Grid.Row="2" Height="36" Margin="0,0,0,14" Padding="8,4"
+                 VerticalContentAlignment="Center" Style="{StaticResource DefTextBox}" />
+        <TextBlock Grid.Row="3" Margin="0,0,0,5" Text="流量方向" Style="{StaticResource ToolbarTextBlock}" />
+        <StackPanel Grid.Row="4" Margin="0,0,0,14" Orientation="Horizontal">
+            <RadioButton x:Name="rbProxy" Margin="0,0,24,0" Content="代理" IsChecked="True" />
+            <RadioButton x:Name="rbDirect" Content="直连" />
+        </StackPanel>
+        <TextBlock Grid.Row="5" Margin="0,0,0,5" Text="添加到子规则" Style="{StaticResource ToolbarTextBlock}" />
+        <Grid Grid.Row="6">
+            <Grid.RowDefinitions><RowDefinition Height="36" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <ComboBox x:Name="cmbRule" Grid.Row="0" DisplayMemberPath="Text" SelectedValuePath="Id"
+                      Style="{StaticResource DefComboBox}" />
+            <TextBlock x:Name="txtHint" Grid.Row="1" Margin="0,8,0,0" Foreground="Gray" TextWrapping="Wrap" />
+        </Grid>
+        <StackPanel Grid.Row="7" HorizontalAlignment="Right" Orientation="Horizontal">
+            <Button Margin="0,0,8,0" IsCancel="True" Content="取消" Style="{StaticResource DefButton}" />
+            <Button x:Name="btnAdd" MinWidth="90" Content="添加" IsDefault="True" Click="btnAdd_Click"
+                    Style="{StaticResource DefButton}" />
+        </StackPanel>
+    </Grid>
+</base:WindowBase>
