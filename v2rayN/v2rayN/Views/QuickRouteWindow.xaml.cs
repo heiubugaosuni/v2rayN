@@ -5,7 +5,8 @@ public partial class QuickRouteWindow
     private readonly RoutingRuleSettingViewModel _routingViewModel;
     public string Domain { get; private set; } = string.Empty;
     public string SelectedRuleId => cmbRule.SelectedValue as string ?? string.Empty;
-    public string OutboundTag => rbDirect.IsChecked == true ? "direct" : "proxy";
+    public string OutboundTag => (cmbRule.SelectedItem as RuleChoice)?.OutboundTag
+        ?? (rbDirect.IsChecked == true ? Global.DirectTag : Global.ProxyTag);
 
     public QuickRouteWindow(RoutingRuleSettingViewModel routingViewModel)
     {
@@ -21,10 +22,13 @@ public partial class QuickRouteWindow
 
     private void RefreshRules()
     {
-        var outboundTag = OutboundTag;
+        var isDirect = rbDirect.IsChecked == true;
         var choices = _routingViewModel.RulesItems
             .Where(rule => rule.Enabled
-                && string.Equals(rule.OutboundTag, outboundTag, StringComparison.OrdinalIgnoreCase))
+                && rule.RuleType != ERuleType.DNS
+                && (isDirect
+                    ? string.Equals(rule.OutboundTag, Global.DirectTag, StringComparison.OrdinalIgnoreCase)
+                    : IsProxyOutbound(rule.OutboundTag)))
             .Select(rule =>
             {
                 var extraConditions = new List<string>();
@@ -38,13 +42,20 @@ public partial class QuickRouteWindow
                 var name = string.IsNullOrWhiteSpace(rule.Remarks)
                     ? $"{rule.OutboundTag} — {rule.Domains}"
                     : rule.Remarks;
+                var outboundName = string.Equals(rule.OutboundTag, Global.ProxyTag, StringComparison.OrdinalIgnoreCase)
+                    ? "proxy"
+                    : string.Equals(rule.OutboundTag, Global.DirectTag, StringComparison.OrdinalIgnoreCase)
+                        ? "direct"
+                        : $"指定节点：{rule.OutboundTag}";
 
+                name += $"（{outboundName}）";
                 if (extraConditions.Count > 0)
                     name += $"（另含{string.Join("、", extraConditions)}条件）";
 
                 return new RuleChoice
                 {
                     Id = rule.Id,
+                    OutboundTag = string.IsNullOrWhiteSpace(rule.OutboundTag) ? Global.ProxyTag : rule.OutboundTag,
                     Text = name
                 };
             }).ToList();
@@ -53,8 +64,12 @@ public partial class QuickRouteWindow
         cmbRule.SelectedIndex = choices.Count > 0 ? 0 : -1;
         btnAdd.IsEnabled = choices.Count > 0;
         txtHint.Text = choices.Count > 0
-            ? "显示所有已启用且出站类型匹配的子规则。若规则还包含端口、IP、协议等条件，新域名仍会受这些条件约束。"
-            : $"当前规则集中没有已启用且出站为{(outboundTag == "proxy" ? "代理" : "直连")}的子规则。";
+            ? (isDirect
+                ? "显示直连规则。"
+                : "代理列表包含默认 proxy 和手动指定节点的出站规则；选择后会保留该规则原有的出站标签及其他匹配条件。")
+            : (isDirect
+                ? "当前规则集中没有已启用的 direct 子规则。"
+                : "当前规则集中没有已启用的代理或指定节点子规则。");
     }
 
     private void btnAdd_Click(object sender, RoutedEventArgs e)
@@ -93,9 +108,21 @@ public partial class QuickRouteWindow
             && Uri.CheckHostName(domain) == UriHostNameType.Dns;
     }
 
+    private static bool IsProxyOutbound(string? outboundTag)
+    {
+        if (string.IsNullOrWhiteSpace(outboundTag))
+            return false;
+
+        return !string.Equals(outboundTag, Global.DirectTag, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(outboundTag, Global.BlockTag, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(outboundTag, Global.DnsOutboundTag, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(outboundTag, Global.DirectDnsTag, StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class RuleChoice
     {
         public string Id { get; init; } = string.Empty;
+        public string OutboundTag { get; init; } = string.Empty;
         public string Text { get; init; } = string.Empty;
     }
 }
