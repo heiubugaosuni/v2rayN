@@ -1,0 +1,66 @@
+name: Build v2rayN 7.25.6 Quick Route
+
+on:
+  push:
+    branches:
+      - feature/quick-route-7.25.6
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: feature/quick-route-7.25.6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish v2rayN WPF
+        shell: pwsh
+        run: |
+          dotnet publish .\v2rayN\v2rayN\v2rayN.csproj -c Release -r win-x64 -p:SelfContained=true -p:EnableWindowsTargeting=true -o .\publish\app
+          if ($LASTEXITCODE -ne 0) { throw "v2rayN publish failed" }
+
+      - name: Publish AmazTool
+        shell: pwsh
+        run: |
+          dotnet publish .\v2rayN\AmazTool\AmazTool.csproj -c Release -r win-x64 -p:SelfContained=true -p:PublishTrimmed=true -p:EnableWindowsTargeting=true -o .\publish\app
+          if ($LASTEXITCODE -ne 0) { throw "AmazTool publish failed" }
+
+      - name: Download official Windows core bundle
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/2dust/v2rayN-core-bin/raw/refs/heads/master/v2rayN-windows-64.zip" -OutFile ".\core.zip"
+          Expand-Archive -LiteralPath ".\core.zip" -DestinationPath ".\package" -Force
+          Copy-Item ".\publish\app\*" ".\package" -Recurse -Force
+
+      - name: Add build information
+        shell: pwsh
+        run: |
+          @"
+          v2rayN 7.25.6 + Quick Route
+          Source: 2dust/v2rayN tag 7.25.6
+          Custom branch: heiubugaosuni/v2rayN feature/quick-route-7.25.6
+          "@ | Set-Content ".\package\QUICK-ROUTE-BUILD.txt" -Encoding UTF8
+
+      - name: Create ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path ".\package\*" -DestinationPath ".\v2rayN-7.25.6-quick-route-win-x64.zip" -CompressionLevel Optimal
+          if (!(Test-Path ".\v2rayN-7.25.6-quick-route-win-x64.zip")) { throw "ZIP packaging failed" }
+
+      - name: Upload runnable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2rayN-7.25.6-quick-route-win-x64
+          path: .\v2rayN-7.25.6-quick-route-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
